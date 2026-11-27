@@ -2,98 +2,106 @@
 
 set -euo pipefail
 
-BIN_DIR="$HOME/.local/bin"
+declare -r BIN_DIR="$HOME/.local/bin"
 
-REPOS=(
+declare -a REPOS=(
   "sharkdp/bat"
   "junegunn/fzf"
   "gokcehan/lf"
   "ajeetdsouza/zoxide"
 )
 
-_download_utils() {
-  if ! hash curl 2> /dev/null; then echo "curl is not installed" return 1; fi
+function _download_utils() {
+  command -v curl &> /dev/null ||
+    { printf '%s\n' "curl is not installed"; return 1; }
+
+  command -v tar &> /dev/null ||
+    { printf '%s\n' "tar is not installed"; return 1; }
+
   [ ! -d "$BIN_DIR" ] && mkdir -p "$BIN_DIR"
 
-  local linux_url bsd_url url
-  local linux_tmp bsd_tmp
-  local lx_filename bsd_filename
-  local _arch arch
-
-  if [[ "$OSTYPE" == "linux-gnu"* ]]; then
-    if hash lscpu 2> /dev/null; then
-      _arch="$(lscpu | grep 'Architecture' | cut -d ':' -f 2)"
-      _arch="${_arch#"${_arch%%[![:space:]]*}"}"
-    else
-      _arch='x86_64'
-    fi
-    case "$_arch" in
-      unknown) arch="amd64" ;;
-      aarch64) arch="arm64" ;;
-      *) arch="amd64" ;;
-    esac
-
-    echo "Fetching linux binaries for ${arch} architecture..."
-    linux_tmp="/tmp/tmp.linux$(date +%m%d%H%M%S)"
-    [[ ! -d $linux_tmp ]] && mkdir -p "$linux_tmp/bin"
-  fi
+  local _tmp_dir
+  local _arch __arch
+  local _filename
+  local _url
 
   if [[ "$OSTYPE" == "freebsd"* ]]; then
-    arch="$(sysctl -a | grep 'machine' | head -1 | cut -f 2)"
-    if [[ -z $arch ]]; then return 1; fi
+    _arch=$(sysctl -a | grep 'machine' | awk '{print $2}')
+    if [ -z "${_arch-}" ]; then
+      printf '%s\n' 'unknown architecture'; return 1
+    else
+      printf '%s\n' "Fetching freeBSD binaries for ${_arch} architecture..."
+    fi
 
-    echo "Fetching freeBSD binaries ..."
-    bsd_tmp="/tmp/tmp.bsd$(date +%m%d%H%M%S)"
-    [[ ! -d $bsd_tmp ]] && mkdir -p "${bsd_tmp}/bin"
-  fi
+  elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
+    if command -v uname &> /dev/null; then
+      _arch=$(uname -m)
+    elif command -v lscpu &> /dev/null; then
+      _arch=$(lscpu | grep 'Architecture' | awk '{print $2}')
+    fi
+    case "$_arch" in
+      'x86_64')  __arch="amd64" ;;
+      'aarch64') __arch="arm64" ;;
+      *)
+        printf '%s\n' 'unknown architecture'
+        return 1
+        ;;
+    esac
+    printf '%s\n' "Fetching linux binaries for ${_arch} architecture..."
 
-  for repo in "${REPOS[@]}"; do
-    url="$(curl -s "https://api.github.com/repos/$repo/releases/latest" | grep 'browser_download_url.*')"
+  else return 1; fi
 
-    # fetch linux amd64/arm64 binaries
+  for _repo in "${REPOS[@]}"; do
+    if ! _url="$(curl -s "https://api.github.com/repos/${_repo}/releases/latest" |
+      grep 'browser_download_url.*')"; then
+      printf '%s\n' "unable to fetch data from api.github.com"
+      return 1
+    fi
+
+    # fetch bsd binaries
+    if [[ "$OSTYPE" == "freebsd"* ]]; then
+      if [[ $_url == *freebsd* ]]; then
+        _url="$(printf '%s\n' "$_url" |
+          grep -o 'https://[^"]*' |
+          grep "freebsd.*${_arch}.tar.gz")"
+      fi
+    fi
+    # fetch linux binaries
     if [[ "$OSTYPE" == "linux-gnu"* ]]; then
-      if [[ $url == *linux* ]]; then
+      if [[ "${_url}" == *linux* ]]; then
         # second grep stops at first match
-        linux_url="$(echo "$url" | grep -o 'https://[^"]*' |
-          grep -m 1 "${_arch}-unknown-linux-gnu.tar.gz\|linux.*${arch}.tar.gz\|${repo##*/}.*-${_arch}-unknown-linux-musl.tar")"
-        lx_filename="${linux_url##*/}"
-        echo "$linux_url"
-        printf "Downloading %s... " "$lx_filename"
-        if [[ ! -e "${linux_tmp}/${lx_filename}" ]]; then curl -s -L "$linux_url" -o "${linux_tmp}/${lx_filename}"; fi
-        tar xf "${linux_tmp}/${lx_filename}" --directory "${linux_tmp}/bin"
-        printf '%s\n' "Done."
+        _url="$(echo "$_url" |
+          grep -o 'https://[^"]*' |
+          grep -m 1 "${__arch}-unknown-linux-gnu.tar.gz\|linux.*${_arch}.tar.gz\|${_repo##*/}.*-${__arch}-unknown-linux-musl.tar")"
       fi
     fi
 
-    # fetch amd64 bsd binaries
-    if [[ "$OSTYPE" == "freebsd"* ]]; then
-      if [[ $url == *freebsd* ]]; then
-        bsd_url="$(echo "$url" | grep -o 'https://[^"]*' | grep "freebsd.*${arch}.tar.gz")"
-        bsd_filename="${bsd_url##*/}"
-        printf "Downloading %s... " "$bsd_filename"
-        if [[ ! -e "${bsd_tmp}/${bsd_filename}" ]]; then curl -s -L "$bsd_url" -o "${bsd_tmp}/${bsd_filename}"; fi
-        tar xf "${bsd_tmp}/${bsd_filename}" --directory "${bsd_tmp}/bin"
-        prinf '%s\n' "Done."
-      fi
+    [ -n "${_url}" ] || { printf '%s\n' "unable to fetch link"; return 1; }
+    printf '%s\n' "$_url"
+
+    _filename="${_url##*/}"
+    printf "Downloading %s... " "$_filename"
+
+    _tmp_dir=$(mktemp -d /tmp/tmp_utils_XXXXXX)
+    trap 'rm -rf -- "${_tmp_dir-}"' EXIT HUP INT TERM
+
+    [ ! -d "${_tmp_dir}/bin" ] && mkdir -p "${_tmp_dir}/bin"
+    [ -f "${_tmp_dir}/${_filename}" ] ||
+      curl -s -L "$_url" -o "${_tmp_dir}/${_filename}"
+
+    if tar xf "${_tmp_dir}/${_filename}" --directory "${_tmp_dir}/bin"; then
+      printf '%s\n' "Done."
+    else
+      echo "unable to untar '${_tmp_dir}/${_filename}'"; return 1
     fi
   done
 
-  if [[ "$OSTYPE" == "linux-gnu"* ]]; then
-    if [[ "$(find "$linux_tmp" -type f -executable | wc -l)" -eq "${#REPOS[@]}" ]]; then
-      if (find "$linux_tmp" -type f -executable -exec cp {} "${BIN_DIR}" \;); then
-        printf '%s\n' "Binary files located in ${BIN_DIR}"
-      fi
-    fi
-    [[ -d "$linux_tmp" ]] && rm -r "$linux_tmp"
-  fi
+  if find "$_tmp_dir" -type f -executable -exec cp {} "${BIN_DIR}" \; &> /dev/null; then
+    printf '%s\n' "Binary files located in ${BIN_DIR}:"
 
-  if [[ "$OSTYPE" == "freebsd"* ]]; then
-    if [[ "$(find "$bsd_tmp" -type f -executable | wc -l)" -eq 2 ]]; then
-      if (find "$bsd_tmp" -type f -executable -exec cp {} "${BIN_DIR}" \;); then
-        printf '%s\n' "Binary files located in ${BIN_DIR}"
-      fi
-    fi
-    [[ -d "$bsd_tmp" ]] && rm -r "$bsd_tmp"
+    local _binaries
+    printf -v _binaries '|%s\n' "${REPOS[@]##*/}"
+    ("${BIN_DIR}/*") | grep -E "^${_binaries:1}$"
   fi
 }
 

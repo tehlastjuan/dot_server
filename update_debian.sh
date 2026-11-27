@@ -392,19 +392,23 @@ function _update_locale() {
     _install_single_pkg locales
   fi
 
+  local _locales_conf="/etc/locale.conf"
   local _locales_gen="/etc/locale.gen"
-  local _locale="en_US.UTF-8"
 
-  if [[ "${LANG:-}" != "$ENV_LOCALE" ]]; then
+  if [[ "$(cat "$_locales_conf")" == "LANG=${ENV_LOCALE}" ]]; then
+    _prt_cleared_msg "Locale already set to ${ENV_LOCALE}."
+  else
     if [ ! -f "$_locales_gen" ]; then
       _prt_error "file '${_locales_gen}' not found."
     fi
-    sudo sed -E -i '/en_US.UTF-8 UTF-8/s/^# //g' "$_locales_gen" &&
+
+    if sed -i '/en_US.UTF-8 UTF-8/s/^# //g' "$_locales_gen" && {
       DEBIAN_FRONTEND=noninteractive \
-      dpkg-reconfigure --frontend=noninteractive locales
-    _prt_cleared_msg
-  else
-    _prt_cleared_msg "Locale already set to en_US.UTF-8."
+        dpkg-reconfigure --frontend=noninteractive locales; }; then
+      _prt_cleared_msg
+    else
+      _prt_error "unknown 'locales' error."
+    fi
   fi
 }
 
@@ -742,8 +746,7 @@ function _setup_ssh_config() {
     rm -f "${_tmp_issue-}"' EXIT
 
   cat << EOT > "$_tmp_issue"
-
- * All attempts are logged and reviewed
+* All attempts are logged and reviewed
 EOT
 
   # only update if the file doesn't exist or has changed
@@ -862,11 +865,8 @@ table inet filter {
     # allow ssh admin
     tcp dport $SSH_PORT accept
 
-    # HTTP01 - allow web traffic ports on development
+    # allow web traffic ports
     tcp dport { 80, 443 } accept
-
-    # DNS01 - allow https web traffic on production
-    # tcp dport 443 accept
   }
 
   chain FORWARD {
