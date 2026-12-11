@@ -1,0 +1,244 @@
+set shell bash
+set shellopts '-eu'
+set ifs "\n"
+
+#----- settings
+
+# formats
+set cursorparentfmt "\033[7m"
+set cursorpreviewfmt ""
+set borderfmt "\033[01;31m"
+set numberfmt "\033[30;49:1m"
+set timefmt "_2/Jan/2006 15:04"
+set infotimefmtnew "_2.Jan 15:04"
+set infotimefmtold "_2.Jan  2006"
+set promptfmt " \033[01;31m%d%S\033[01;31m%u@%h\033[0m "
+
+# look'n feel
+set anchorfind
+set dircounts
+set dirfirst
+set drawbox
+set hidden
+set icons
+set incsearch
+set info size:time
+set period 1
+set ratios '1:2:3'
+set relativenumber
+set scrolloff 2
+set smartcase
+set sortby natural
+set tabstop 2
+
+# previews
+set cleaner /root/.config/lf/clean
+set previewer /root/.config/lf/preview
+set preview
+
+
+#----- commands
+
+# Pager command
+cmd pager ${{
+  lines="$(tput lines @/dev/null || printf 40)"
+  if [ -f $f ]; then
+		f_lines="$(wc -l < "$f" 2> /dev/null || printf 0)"
+		[[ $f_lines -lt $lines ]] && exit 0
+
+		if command -v bat >/dev/null 2>&1; then
+			bat -- "$f" \
+			--color=always \
+			--theme=TwoDark \
+			--style=changes,numbers \
+			--tabs=2 \
+			--wrap=never \
+			--paging=always
+		else
+			less -iWQMRX~ --no-vbell "$f"
+		fi
+	elif [[ -d "$f" ]]; then
+		ls -la -- "$f" | less -iWQMRX~ --no-vbell
+	else exit 1
+	fi
+}}
+
+# Replace open command with robust selection of openers
+cmd open ${{
+	case $(file --dereference --mime-type --brief -- "$f") in
+		application/json|text/*)
+			"${EDITOR:-vim}" -- "$f"
+			;;
+		*) exit 1 ;;
+	esac
+}}
+
+# helper to cd to curr dir on quit
+cmd quit-and-cd &{{
+	printf '%s\n' "$PWD" > $LF_CD_FILE
+	lf -remote "send $id quit"
+}}
+
+# `set preview true` is a hack used to reload the preview
+cmd scroll-preview &{{
+	[[ -f $f ]] || exit 0
+
+	declare -i offset
+	declare -i f_lines
+	declare -i max_offset
+
+	offset=$((lf_user_preview_offset + $1))
+	f_lines="$(wc -l < "$f" 2> /dev/null || printf 0)"
+	max_offset=$(( f_lines - lf_height + 6 ))
+
+	(( offset < 1 )) && offset=1
+	(( offset >= max_offset )) && offset=$(( max_offset - 1 ))
+	(( offset < 1 )) && offset=1
+
+	lf -remote "send $id :set user_preview_offset $offset; set preview true"
+}}
+
+
+#----- command shortcuts
+
+cmd on-select         set user_preview_offset 1
+
+cmd reload-conf       $lf -remote "send $id source ~/.config/lf/lfrc"
+cmd cd-back           $lf -remote "send $id cd \"$OLDPWD\""
+
+cmd clear-all         :clear; visual-clear; select-clear
+cmd select-all        :unselect; invert
+cmd select-clear      :select-all; unselect
+
+cmd sort-by-extension :set sortby ext; set info size:time
+cmd sort-by-natural   :set sortby natural; set info size:time;
+cmd sort-by-size      :set sortby size; set info size:time;
+cmd sort-by-time      :set sortby time; set info size:time;
+
+
+#----- key mappings
+
+# remove defaults
+
+map d
+map f
+map F
+map p
+map r
+map y
+map w
+map sa
+map sb
+map sc
+map se
+map zh
+map zr
+map zn
+map za
+map zs
+map zt
+map <lt>
+map <gt>
+map <tab>
+map <c-b>
+map <c-h>
+map <c-i>
+map <c-j>
+map <c-k>
+map <c-l>
+map <c-m>
+map <c-n>
+map <c-p>
+map <c-w>
+map <backspace>
+map <backspace2>
+cmap <tab>
+cmap <c-b>
+cmap <c-h>
+cmap <c-i>
+cmap <c-j>
+cmap <c-k>
+cmap <c-l>
+cmap <c-m>
+cmap <c-n>
+cmap <c-p>
+cmap <c-w>
+cmap <c-x>
+cmap <backspace>
+
+# actual mappings
+
+map <enter> open
+map <esc> clear-all
+map q quit-and-cd
+map . set hidden!
+map , toggle-preview
+
+# reload: current directory, lfrc
+map r reload
+map R reload-conf
+
+map dd cut
+map dD delete
+map yy copy
+map pp paste
+map ff filter
+
+map e open
+map E $$EDITOR -- "$f"
+
+map i pager
+map I rename
+
+# show documentation
+map g? $lf -doc | less
+
+# put lf on the background
+map <c-z> $ kill -STOP $PPID
+
+# sort files
+map se sort-by-extension
+map sn sort-by-natural
+map ss sort-by-size
+map st sort-by-time
+map sx sort-reverse
+
+# general navigation
+map <backspace> updir
+map <c-l> open
+
+# preview window scroll
+map <c-j> scroll-preview 1
+map <c-k> scroll-preview -1
+map <c-b> scroll-preview 16
+map <c-n> scroll-preview -16
+
+# cmd line
+cmap <tab> cmd-menu-complete
+cmap <backtab> cmd-menu-complete-back
+
+cmap <backspace> cmd-left
+cmap <left> cmd-left
+cmap <right> cmd-right
+cmap <c-h> cmd-left
+cmap <c-l> cmd-right
+
+cmap <c-left> cmd-word-back
+cmap <c-right> cmd-word
+cmap <c-b> cmd-word-back
+cmap <c-n> cmd-word
+
+cmap <c-home> cmd-home
+cmap <c-end> cmd-end
+cmap <home> cmd-home
+cmap <end> cmd-end
+cmap <c-^> cmd-home
+cmap <c-e> cmd-end
+
+cmap <c-delete> cmd-delete-word
+cmap <c-backspace2> cmd-delete-back
+cmap <c-d> cmd-delete-word
+cmap <c-x> cmd-delete
+cmap <c-y> cmd-yank
+
+# # vim: set ts=2 sw=2 tw=80 noet :

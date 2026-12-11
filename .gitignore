@@ -1,0 +1,12 @@
+# add your ignored files/folders here
+*
+
+!bash/
+!bat/
+!lf/
+!vim/
+!wget/
+
+!LICENSE
+!README.md
+!install.sh

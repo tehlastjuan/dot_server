@@ -1,0 +1,172 @@
+
+#----- general
+
+# If not running interactively, don't do anything
+case $- in
+  *i*) ;;
+  *) return ;;
+esac
+
+# default file permissions
+umask 077
+
+# history
+shopt -s cmdhist         # Save multi-line commands in history as single line
+shopt -s histreedit      # Add failed commands to the bash history
+shopt -s histappend      # Append each session's history to $HISTFILE
+shopt -s histverify      # Edit a recalled history line before executing
+
+# enable extended pattern-matching features
+shopt -s extglob
+
+# mappings
+if [[ -t 0 ]]; then
+  stty stop undef          # Remove the ^Q mapping
+  stty start undef         # Remove the ^S mapping (See all: stty -a)
+fi
+
+# update LINES and COLUMNS after each command
+if [[ -t 1 ]]; then shopt -s checkwinsize; fi
+
+
+#----- environment
+
+export LANG="en_US.UTF-8"
+export LC_CTYPE="en_US.UTF-8"
+unset LC_ALL
+
+export COLORTERM=truecolor
+
+# XDG directories
+export XDG_CONFIG_HOME="/root/.config"
+export XDG_CACHE_HOME="/root/.cache"
+export XDG_DATA_HOME="/root/.local/share"
+export XDG_STATE_HOME="/root/.local/state"
+
+# gnupg stuff
+export GNUPGHOME="$XDG_DATA_HOME/gnupg"
+
+install -d -m 700 -o root -g root \
+	/root/.config \
+	/root/.cache \
+	/root/.local \
+	/root/.local/share \
+	/root/.local/state \
+	/root/.local/share/gnupg
+
+# PATH Binaries
+export PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+
+#----- terminal utilities
+
+export INPUTRC="$XDG_CONFIG_HOME/bash/inputrc"
+
+# history settings
+export HISTSIZE=5000
+if [[ "$BASH" ]]; then
+	export HISTFILE="$XDG_CACHE_HOME/bash_history"
+	export HISTFILESIZE=20000
+	export HISTCONTROL='ignoredups:erasedups'
+	export HISTTIMEFORMAT="%F %T "
+fi
+
+# pager and editor
+if command -v less >/dev/null 2>&1; then
+	PAGER="$(command -v less)"
+	MANPAGER=$PAGER
+	export PAGER
+	export MANPAGER
+fi
+
+if command -v vim >/dev/null 2>&1; then
+	EDITOR="$(command -v vim)"
+	export EDITOR
+	export VISUAL=$EDITOR
+	export SUDO_EDITOR=$EDITOR
+	export SYSTEMD_EDITOR=$EDITOR
+	export SELECTED_EDITOR=$EDITOR
+fi
+
+export LESS='-FRX'
+export LESSQUIET=1
+export LESSCHARSET="UTF-8"
+export LESSHISTFILE="$XDG_CACHE_HOME/less_history"
+
+# wget
+if [ -f "$XDG_CONFIG_HOME/wget/wgetrc" ]; then
+	export WGETRC="$XDG_CONFIG_HOME/wget/wgetrc"
+fi
+
+# python
+export PYTHON_COLORS=1
+
+#----- shell functions
+
+# cd to current dir on lf quit
+function r() {
+  command -v lf >/dev/null 2>&1 || return 1
+
+	local lf_cd_file dir
+  lf_cd_file="$(mktemp "${TMPDIR:-/tmp}/lfcd.XXXXXX")" || return
+  LF_CD_FILE="$lf_cd_file" command lf "$@"
+
+  if [[ -s $lf_cd_file ]]; then
+    dir="$(realpath -- "$(cat -- "$lf_cd_file")")" || {
+      rm -f -- "$lf_cd_file"
+      return 1
+    }
+    if [[ -d $dir && $dir != "$PWD" ]]; then
+      cd -- "$dir" || {
+        rm -f -- "$lf_cd_file"
+        return 1
+      }
+    fi
+  fi
+  rm -f -- "$lf_cd_file"
+}
+
+#----- bash completion
+
+if [[ -r /usr/share/bash-completion/bash_completion ]]; then
+  . /usr/share/bash-completion/bash_completion
+elif [[ -r /etc/bash_completion ]]; then
+	# shellcheck disable=1091
+  . /etc/bash_completion
+fi
+
+#----- theme colors
+
+case "${OSTYPE-}" in
+	linux-gnu*)
+		if command -v dircolors >/dev/null 2>&1; then
+			eval "$(dircolors -b "${XDG_CONFIG_HOME}/bash/dircolors")"
+		fi
+		;;
+esac
+
+PS4='+ ${BASH_SOURCE##*/}:${LINENO}:${FUNCNAME[0]:-main}: '
+
+PS1='\[\033[01;31m\]\u@\h \[\033[01;32m\]\W \[\033[01;31m\]#\[\033[00m\] '
+
+#----- alias
+
+# general
+alias c='clear'
+
+# colors
+alias diff='diff --minimal --color=auto'
+alias grep='grep --color=auto --exclude-dir=.git'
+
+alias la='ls -hla'
+alias ip='ip -color=auto'
+
+case "${OSTYPE-}" in
+	freebsd*)
+		alias ls='LC_COLLATE=C ls --color=auto -G'
+		;;
+	linux-gnu*)
+		alias ls='LC_COLLATE=C ls --color=auto --group-directories-first'
+		;;
+esac
+
+# vim: set ts=2 sw=2 tw=80 ft=sh noet :

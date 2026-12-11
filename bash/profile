@@ -1,0 +1,4 @@
+
+[ -f "/root/.bashrc" ] && . "/root/.bashrc"
+
+# vim: set ts=2 sw=2 tw=80 ft=sh noet :
