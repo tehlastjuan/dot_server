@@ -1,0 +1,1000 @@
+" References:
+" - sensible.vim
+" - https://www.freecodecamp.org/news/vimrc-configuration-guide-customize-your-vim-editor/
+" - https://github.com/YanivZalach/Vim_Config_NO_PLUGINS/blob/main/.vimrc
+" - https://github.com/blaenk/dots/blob/master/vim/.vimrc
+" - https://stackoverflow.com/questions/48271865/vim-whats-the-best-way-to-set-statusline-color-to-change-based-on-mode
+" - https://github.com/noahfrederick/vim-noctu/blob/master/colors/noctu.vim
+
+
+" GENERAL {
+
+" Disable vi compatibility, if for some reason it's on.
+if &compatible
+  set nocompatible
+endif
+
+" Default interface language
+let $LANG='en'
+set langmenu=en
+
+" Default file encoding
+set fenc=utf-8
+set encoding=utf-8
+set termencoding=utf-8
+scriptencoding utf-8
+
+" Enable native mouse support
+if has('mouse')
+  set mouse=a
+  set mousemodel=popup
+  set ttymouse=sgr
+endif
+
+" Do not load tohtml.vim
+let g:loaded_2html_plugin = 1
+
+" }
+
+
+" FILES {
+
+" Enable type file detection
+filetype on
+
+" Enable plugins and load indent file for the detected file type
+filetype plugin indent on
+
+" Do not save backup files
+set nobackup
+set nowritebackup
+set noswapfile
+
+" Reload files changed outside vim
+set autoread
+
+" Automatically :write before running commands
+set autowrite
+
+" less clutter at $HOME
+set viminfo+=n~/.local/state/vim/viminfo
+
+" Persist g:UPPERCASE variables, used by some plugins, in .viminfo.
+if !empty(&viminfo)
+  set viminfo^=!
+endif
+
+"Return to last edit position when opening files
+autocmd BufReadPost *
+      \ if line("'\"") > 1 && line("'\"") <= line("$") |
+      \ exe "normal! g`\"" | endif
+
+"Keep undo history across sessions, by storing in file.
+if has('persistent_undo')
+  if isdirectory(expand('~') . '/.local/state/vim/undo')
+    set undodir=~/.local/state/vim/undo
+    set undofile
+  endif
+endif
+
+" netrw history
+if isdirectory(expand('~') . '/.local/state/vim/')
+  let g:netrw_home=(expand('~') . '/.local/state/vim/')
+endif
+
+
+" }
+
+
+" EDITOR {
+
+" Allow backspace in insert mode
+set backspace=indent,eol,start
+
+"Time out on key codes but not mappings.
+"Basically this makes terminal Vim work sanely
+set notimeout
+set ttimeout
+set ttimeoutlen=10
+set timeoutlen=800              "By default timeoutlen is 1000 ms
+
+" Max num of open tabs
+set tabpagemax=50
+
+" Keep tabs in the bg
+set hidden
+
+" Saving options in session and view files causes more problems than it
+" solves, so disable it.
+set sessionoptions-=options
+set viewoptions-=options
+
+" Wild menu will ignore files with these extensions.
+set wildignore=*.docx,*.jpg,*.png,*.gif,*.pdf,*.pyc,*.exe,*.flv,*.img,*.xlsx
+
+" Delete comment character when joining commented lines.
+set formatoptions+=tcqj
+
+" Correctly break multi-byte characters such as CJK,
+" see https://stackoverflow.com/q/32669814/6064933
+set formatoptions+=mM
+
+" folds
+augroup vimfile_setting
+  autocmd!
+  autocmd FileType vim setlocal foldmethod=expr foldlevel=0 foldlevelstart=-1
+        \ foldexpr=VimFolds(v:lnum) foldtext=MyFoldText()
+        \ keywordprg=:help formatoptions-=o formatoptions-=r
+augroup END
+
+" Disable auto commenting in a new line
+autocmd Filetype * setlocal formatoptions-=c formatoptions-=r  formatoptions-=o
+
+" enable fast tty support
+set ttyfast
+
+" For regular expressions backwards comp
+set magic
+
+" Set regular expression engine automatically
+set regexpengine=0
+
+" base number when c-A & C-x for adds and subs
+set nrformats-=octal
+
+" Use Bash shell, if there is
+if executable('/usr/bin/bash')
+  set shell=/usr/bin/env\ bash
+else
+  set shell=/bin/sh
+endif
+
+" dont show epic message for swapfiles
+" Use :recover when we actually need to recover from swapfile
+set shortmess+=A
+
+" Do not add two spaces after a period when joining lines or formatting texts,
+" see https://stackoverflow.com/q/4760428/6064933
+set nojoinspaces
+
+" Specify the behavior when switching between buffers
+try
+  set switchbuf=useopen,usetab,newtab
+  set stal=2
+catch
+endtry
+
+" Disable a legacy behavior that can break plugin maps.
+if has('langmap') && exists('+langremap') && &langremap
+  set nolangremap
+endif
+
+" Load matchit.vim, but only if the user hasn't installed a newer version.
+if !exists('g:loaded_matchit') && findfile('plugin/matchit.vim', &rtp) ==# ''
+  runtime! macros/matchit.vim
+endif
+
+" Enable the :Man command shipped inside Vim's man filetype plugin.
+if exists(':Man') != 2 && !exists('g:loaded_man') && &filetype !=? 'man' && !has('nvim')
+  runtime ftplugin/man.vim
+endif
+
+" Open help vertically
+command! -nargs=* -complete=help Help vertical belowright help <args>
+autocmd FileType help wincmd L
+
+" Remove trailing white space, see https://vi.stackexchange.com/a/456/15292
+function! StripTrailingWhitespaces() abort
+  let l:save = winsaveview()
+  keeppatterns %s/\v\s+$//e
+  call winrestview(l:save)
+endfunction
+
+" }
+
+
+" INDENTATION {
+
+" Disable autoindentation
+set noautoindent
+
+" Indentation
+set smartindent
+
+" Set shift width to 2 spaces.
+set shiftwidth=2
+
+" Set tab width to 2 columns.
+set tabstop=2
+
+" Spaces a tab counts while editing
+set softtabstop=2
+
+" Inserts blanks according to shiftwidth
+set smarttab
+
+" Use space characters instead of tabs.
+set expandtab
+
+" Do not let cursor scroll below or above N number of lines when scrolling.
+set scrolloff=8
+
+" Do not wrap lines. Allow long lines to extend as far as the line goes.
+set nowrap
+
+" Alt: Wrap lines at convenient points
+" set wrap
+" set textwidth=120 # chars
+" set linebreak
+" set showbreak=~>
+
+" Display tabs and trailing spaces
+set listchars=tab:┆\ ,space:·,trail:-,extends:>,precedes:<,nbsp:␣
+set list " or set invlist
+
+" }
+
+
+" TERMINAL {
+
+" Do not use smart case in command line mode,
+" extracted from https://vi.stackexchange.com/q/16509/15292
+if exists('##CmdLineEnter')
+  augroup dynamic_smartcase
+    autocmd!
+    autocmd CmdLineEnter : set nosmartcase
+    autocmd CmdLineLeave : set smartcase
+  augroup END
+endif
+
+if exists('##TermOpen')
+  augroup term_settings
+    autocmd!
+    " Do not use number and relative number for terminal inside vim
+    autocmd TermOpen * setlocal norelativenumber nonumber | startinsert
+    " Go to insert mode by default to start typing command
+    autocmd BufLeave term://* stopinsert
+  augroup END
+endif
+
+" }
+
+
+" SEARCH {
+
+" While searching though a file incrementally highlight
+" matching characters as you type.
+set incsearch
+
+" Ignore capital letters during search
+" set ignorecase
+
+" Override the ignorecase option if searching for capital letters
+" This will allow you to search specifically for capital letters
+set smartcase
+
+" Show matching words during a search
+set showmatch
+
+" Use highlighting when doing a search
+set hlsearch
+
+" Set the commands to save in history default number is 20
+set history=10000
+
+" }
+
+
+" COMPLETION {
+
+" Disable completing keywords in included files (e.g., #include in C).
+" When configured properly, this can result in the slow, recursive scanning of
+" hundreds of files of dubious relevance.
+set complete-=i
+
+" Enable Spelling Suggestions for Auto-Completion
+set complete+=k complete+=kspell
+set complete-=w complete-=b complete-=u complete-=t
+
+" Scan files given by `dictionary` option
+" set completefunc=menu,menuone,noinsert
+
+" Completion behaviour
+set completeopt+=menuone  " Show menu even if there is only one item
+set completeopt-=preview  " Disable the preview window
+
+" spell languages
+set spelllang=en
+
+" Align indent to next multiple value of shiftwidth. For its meaning,
+" see http://vim.1045645.n5.nabble.com/shiftround-option-td5712100.html
+set shiftround
+
+" Virtual edit is useful for visual block edit
+set virtualedit=block
+
+" Enable omni complete features
+set omnifunc=syntaxcomplete#Complete
+set completefunc=syntaxcomplete#Complete
+
+" Enhanced command-line completion mode w\ popup menu
+set wildmenu
+set pumheight=8
+
+" List all matches without completing, then each full match >vim
+set wildmode=list:longest,full
+
+" Ignore certain files and folders when globbing
+set wildignore+=*.o,*.obj,*.bin,*.dll,*.exe
+set wildignore+=*/.git/*,*/.svn/*,*/__pycache__/*,*/build/**
+set wildignore+=*.pyc
+set wildignore+=*.DS_Store
+set wildignore+=*.aux,*.bbl,*.blg,*.brf,*.fls,*.fdb_latexmk,*.synctex.gz,*.pdf
+
+" Replace the check for a tags file in the parent directory of the current
+" file with a check in every ancestor directory.
+if has('path_extra') && (',' . &g:tags . ',') =~# ',\./tags,'
+  setglobal tags-=./tags tags-=./tags; tags^=./tags;
+endif
+
+" Minimalist-Tab Complete
+inoremap <expr> <Tab> TabComplete()
+fun! TabComplete()
+  if getline('.')[col('.') - 2] =~ '\K' || pumvisible()
+    return "\<C-N>"
+  else
+    return "\<Tab>"
+  endif
+endfun
+
+" }
+
+
+" MAPPINGS {
+
+let g:mapleader = " "
+
+" Source current file
+map <silent> <leader>cs :source %<CR>
+
+" easy mode
+nnoremap <up>    ;<CR>
+nnoremap <down>  ;<CR>
+nnoremap <right> ;<CR>
+nnoremap <left>  ;<CR>
+
+" quit
+map <leader>qq :qa<cr>
+
+" Disable highlight
+nnoremap <silent> <leader>h :noh<cr><ESC>
+
+" Close the current buffer
+map <leader>bd :bdelete<cr>
+
+" ESC in insert mode
+verbose inoremap jk <ESC>
+verbose inoremap kj <ESC>
+
+" make Y consistent with C and D
+nnoremap Y y$
+
+" Resize windows with arrow keys
+" https://vim.fandom.com/wiki/Fast_window_resizing_with_plus/minus_keys
+nnoremap <silent> <C-Down> <C-w>+
+nnoremap <silent> <C-Up> <C-w>-
+nnoremap <silent> <C-Left> <C-w><
+nnoremap <silent> <C-Right>  <C-w>>
+
+" Move between windows
+map <C-j> <C-w>j
+map <C-k> <C-w>k
+map <C-h> <C-w>h
+map <C-l> <C-w>l
+
+" Continuous visual shifting (does not exit Visual mode), `gv` means
+" to reselect previous visual area, see https://superuser.com/q/310417/736190
+xnoremap < <gv
+xnoremap > >gv
+
+" Buffer prev/nexT
+map <silent> <leader>j :bprev<cr>
+map <silent> <leader>k :bnext<cr>
+nnoremap <silent> <C-,> :bnext<CR>
+nnoremap <silent> <C-.> :bprev<cr>
+
+" Move the cursor based on physical lines, not the actual lines.
+nnoremap <silent> <expr> j (v:count == 0 ? 'gj' : 'j')
+nnoremap <silent> <expr> k (v:count == 0 ? 'gk' : 'k')
+nnoremap <silent> ^ g^
+nnoremap <silent> 0 g0
+
+" make wrapped lines more intuitive
+noremap <silent> k gk
+noremap <silent> j gj
+noremap <silent> 0 g0
+noremap <silent> $ g$
+
+" autoindent format
+nnoremap <leader>cf :normal! gg=G<CR>
+
+" enable/disable paste mode, allows usign shortcuts like jk
+set pastetoggle=<C-p>
+
+" From `:help :DiffOrig`.
+if exists(":DiffOrig") != 2
+  command DiffOrig vert new | set bt=nofile | r ++edit # | 0d_
+        \ | diffthis | wincmd p | diffthis
+endif
+
+" Netrw opts
+let g:netrw_banner=0
+let g:netrw_liststyle = 3  " default directory view. Cycle with i
+let g:netrw_browse_split=4
+let g:netrw_altv = 1
+let g:netrw_sort_sequence = '[\/]$,*'
+let g:netrw_keepdir=0
+let g:netrw_winsize=25
+
+" Open Netrw window
+function! ToggleVExplorer()
+  Lexplore
+endfunction
+map <silent> <leader>e :call ToggleVExplorer()<CR>
+
+" Open a terminal window
+map <c-/> :ter<CR>
+
+" Closing the terminal window
+tnoremap <c-/> exit<CR>
+
+" Esc to make the terminal scrollable and I to input mode
+tnoremap <Esc> <C-\><C-n>
+
+" lf to navigate files
+nnoremap <leader>l :LF<cr>
+
+" show highlight group
+map <leader>j :call SynStack()<cr>
+
+" Commenting blocks of code.
+" https: //stackoverflow.com/questions/1676632/whats-a-quick-way-to-comment-uncomment-lines-in-vim
+let s:comment_map = {
+      \   "c": '\/\/',
+      \   "cpp": '\/\/',
+      \   "go": '\/\/',
+      \   "java": '\/\/',
+      \   "javascript": '\/\/',
+      \   "lua": '--',
+      \   "scala": '\/\/',
+      \   "php": '\/\/',
+      \   "python": '#',
+      \   "ruby": '#',
+      \   "rust": '\/\/',
+      \   "sh": '#',
+      \   "desktop": '#',
+      \   "fstab": '#',
+      \   "conf": '#',
+      \   "profile": '#',
+      \   "bashrc": '#',
+      \   "bash_profile": '#',
+      \   "mail": '>',
+      \   "eml": '>',
+      \   "bat": 'REM',
+      \   "ahk": ';',
+      \   "vim": '"',
+      \   "tex": '%',
+      \ }
+
+function! ToggleComment()
+  if has_key(s:comment_map, &filetype)
+    let comment_leader = s:comment_map[&filetype]
+    if getline('.') =~ "^\\s*" . comment_leader . " "
+      " Uncomment the line
+      execute "silent s/^\\(\\s*\\)" . comment_leader . " /\\1/"
+    else
+      if getline('.') =~ "^\\s*" . comment_leader
+        " Uncomment the line
+        execute "silent s/^\\(\\s*\\)" . comment_leader . "/\\1/"
+      else
+        " Comment the line
+        execute "silent s/^\\(\\s*\\)/\\1" . comment_leader . " /"
+      end
+    end
+  else
+    echo "No comment leader found for filetype"
+  end
+endfunction
+
+nnoremap gcc :call ToggleComment()<cr>
+vnoremap gc :call ToggleComment()<cr>
+
+" }
+
+
+" UI {
+
+" Show partial command you type in the last line of the screen.
+set showcmd
+
+" Show the mode you are on the last line.
+set noshowmode
+
+" Show current line number
+set number
+
+" Shoe line numbers
+set relativenumber
+
+" Show the cursor position all the time
+set ruler
+
+" Disable column highlight
+set nocursorcolumn
+
+" Disable line highlight
+set cursorline
+set cursorlineopt=number
+
+" Disable bells
+set noerrorbells
+set novisualbell
+set t_vb=
+set tm=500
+
+" Disable modelines as a security precaution
+set modelines=0
+set nomodeline
+
+" Prefer splitting windows to the right
+set splitright
+set splitbelow
+
+" Do not hide markdown
+set conceallevel=0
+
+" Command line height
+set cmdheight=1
+
+" Adds 1 col space left to the numbers
+set foldcolumn=1
+
+set scrolloff=8
+set sidescroll=1
+set sidescrolloff=2
+set display+=lastline
+set display+=truncate
+
+" have a fixed column for the diagnostics to appear in
+" this removes the jitter when warnings/errors flow in
+set signcolumn=yes
+
+" hide tabltine
+set showtabline=1
+
+" https://github.com/amix/vimrc/blob/master/vimrcs/basic.vim
+" Don't redraw while executing macros (good performance config)
+set lazyredraw
+
+" Cursor modes: Normal - Insert
+let &t_SI = "\<esc>[6 q"
+let &t_EI = "\<esc>[2 q"
+if exists('&t_SR')
+  let &t_SR = "\<esc>[4 q"
+endif
+
+" }
+
+
+" HIGHLIGHTS {
+
+" Turn syntax highlighting on.
+syntax on
+
+syntax sync minlines=256
+set synmaxcol=300
+set re=1
+
+" Correctly highlight $() and other modern affordances in filetype=sh.
+if !exists('g:is_posix') && !exists('g:is_bash') && !exists('g:is_kornshell') && !exists('g:is_dash')
+  let g:is_posix = 1
+endif
+
+" Allow color schemes to do bright colors without forcing bold.
+if !empty(&t_Co)
+  set t_Co=16
+endif
+
+if !has('gui_running')
+  augroup MyColors
+    autocmd!
+    autocmd ColorScheme * call CustomHighlights()
+  augroup END
+else
+  set guioptions-=T
+  set guioptions-=m
+  set guioptions-=r
+  set guioptions-=L
+endif
+
+function! CustomHighlights() abort
+  highlight! clear
+
+  " custom highlights
+  hi user1               ctermfg=7     ctermbg=0      cterm=none
+  hi user2               ctermfg=7     ctermbg=8      cterm=none
+  hi user3               ctermfg=10    ctermbg=8      cterm=none
+  hi user4               ctermfg=0     ctermbg=2      cterm=bold
+  hi user5               ctermfg=3     ctermbg=0      cterm=bold
+  hi! link user6  linenr
+
+  " status line
+  hi StatusLine          ctermfg=0     ctermbg=none   cterm=bold
+  hi StatusLineNC        ctermfg=0     ctermbg=none   cterm=italic
+  hi StatusLineTerm      ctermfg=0     ctermbg=none   cterm=none
+  hi StatusLineTermNC    ctermfg=0     ctermbg=none   cterm=none
+  hi NormalMode          ctermfg=0     ctermbg=2      cterm=bold
+  hi InsertMode          ctermfg=0     ctermbg=12     cterm=bold
+  hi ReplaceMode         ctermfg=0     ctermbg=11     cterm=bold
+  hi VisualMode          ctermfg=0     ctermbg=5      cterm=bold
+  hi CommandMode         ctermfg=0     ctermbg=2      cterm=bold
+  hi Warnings            ctermfg=8     ctermbg=0      cterm=bold
+
+  hi Normal              ctermfg=7     ctermbg=none   cterm=none
+  hi Cursor              ctermfg=none  ctermbg=none   cterm=reverse
+  hi CursorIM            ctermfg=none  ctermbg=none   cterm=reverse
+  hi CursorLine          ctermfg=none  ctermbg=none   cterm=none
+  hi CursorLineNr        ctermfg=6     ctermbg=none   cterm=none
+  hi CursorLineSign      ctermfg=13    ctermbg=none   cterm=none
+  hi matchparen          ctermfg=15    ctermbg=none   cterm=underline
+  hi pmenu               ctermfg=8     ctermbg=none
+  hi pmenuthumb          ctermfg=8     ctermbg=none
+  hi pmenusbar           ctermfg=7     ctermbg=none
+  hi pmenusel            ctermfg=4     ctermbg=none
+  hi colorcolumn         ctermfg=8     ctermbg=0
+  hi spellbad            ctermfg=1     ctermbg=none   cterm=underline
+  hi spellcap            ctermfg=10    ctermbg=none   cterm=underline
+  hi spellrare           ctermfg=11    ctermbg=none   cterm=underline
+  hi spelllocal          ctermfg=13    ctermbg=none   cterm=underline
+  hi nontext             ctermfg=8
+  hi linenr              ctermfg=8     ctermbg=none   cterm=none
+  hi visual              ctermfg=none  ctermbg=0      cterm=none
+  hi incsearch           ctermfg=0     ctermbg=13     cterm=none
+  hi search              ctermfg=0     ctermbg=11
+  hi vertsplit           ctermfg=0     ctermbg=none   cterm=none
+  hi tabline             ctermfg=0     ctermbg=none   cterm=none
+  hi tablinefill         ctermfg=0     ctermbg=none   cterm=none
+  hi tablinesel          ctermfg=7     ctermbg=0
+  hi folded              ctermfg=6     ctermbg=0      cterm=bold
+  hi conceal             ctermfg=8     ctermbg=none
+  hi directory           ctermfg=4                    cterm=bold
+  hi title               ctermfg=3                    cterm=bold
+  hi errormsg            ctermfg=9     ctermbg=none
+  hi diffadd             ctermfg=0     ctermbg=10     cterm=bold
+  hi diffchange          ctermfg=0     ctermbg=11     cterm=bold
+  hi diffdelete          ctermfg=0     ctermbg=9      cterm=bold
+  hi difftext            ctermfg=0     ctermbg=13     cterm=bold
+  hi wildmenu            ctermfg=6     ctermbg=none   cterm=bold
+  hi EndOfBuffer         ctermfg=0     ctermbg=none   cterm=bold
+  hi TrailingWhitespace  ctermfg=0     ctermbg=none
+  hi ExtraWhitespace     ctermfg=0     ctermbg=none
+  hi Whitespace          ctermfg=0     ctermbg=none
+  hi SpecialKey          ctermfg=0     ctermbg=none
+
+  hi! link cursorcolumn  cursorline
+  hi! link signcolumn    linenr
+  hi! link foldcolumn    signcolumn
+  hi! link warningmsg    errormsg
+  hi! link moremsg       title
+  hi! link question      moremsg
+  hi! link modemsg       moremsg
+  " hi! link tablinefill   vertsplit
+  " hi! link specialkey    nontext
+
+  " generic syntax
+  hi comment             ctermfg=8     ctermbg=none   cterm=none
+  hi constant            ctermfg=14    ctermbg=none   cterm=none
+  hi string              ctermfg=2     ctermbg=none   cterm=none
+  hi! link character     string
+  hi number              ctermfg=3     ctermbg=none   cterm=none
+  hi! link boolean       number
+  hi! link float         number
+  hi identifier          ctermfg=7     ctermbg=none   cterm=none
+  hi function            ctermfg=4     ctermbg=none   cterm=none
+  hi statement           ctermfg=5     ctermbg=none   cterm=none
+  hi! link operator      identifier
+  hi keyword             ctermfg=9
+  hi preproc             ctermfg=9     ctermbg=none   cterm=none
+  hi include             ctermfg=5     ctermbg=none   cterm=none
+  hi! link define        include
+  hi! link macro         include
+  hi! link precondit     include
+  hi type                ctermfg=3     ctermbg=none   cterm=none
+  hi special             ctermfg=9     ctermbg=none   cterm=none
+  hi specialchar         ctermfg=6     ctermbg=none   cterm=none
+  hi! link tag special
+  hi! link delimiter     identifier
+  hi specialcomment      ctermfg=8     ctermbg=none   cterm=italic
+  hi debug               ctermfg=11    ctermbg=none   cterm=bold,italic
+  hi underlined          ctermfg=4     ctermbg=none   cterm=underline
+  hi ignore              ctermfg=7     ctermbg=none   cterm=none
+  hi! link error         errormsg
+  hi todo                ctermfg=6     ctermbg=none   cterm=bold,italic
+
+  " html
+  hi htmltagname                       ctermfg=2
+  hi htmltag                           ctermfg=2
+  hi htmlarg                           ctermfg=10
+  hi htmlh1                            cterm=bold
+  hi htmlbold                          cterm=bold
+  hi htmlitalic                        cterm=underline
+  hi htmlunderline                     cterm=underline
+  hi htmlbolditalic                    cterm=bold,underline
+  hi htmlboldunderline                 cterm=bold,underline
+  hi htmlunderlineitalic               cterm=underline
+  hi htmlboldunderlineitalic           cterm=bold,underline
+  hi! link htmllink                    underlined
+  hi! link htmlendtag                  htmltag
+
+  " xml
+  hi xmltagname                        ctermfg=4
+  hi xmltag                            ctermfg=12
+  hi! link xmlstring                   xmltagname
+  hi! link xmlattrib                   xmltag
+  hi! link xmlendtag                   xmltag
+  hi! link xmlequal                    xmltag
+
+  " javascript
+  hi! link javascript                  normal
+  hi! link javascriptbraces            delimiter
+
+  " php
+  hi phpspecialfunction                ctermfg=5
+  hi phpidentifier                     ctermfg=11
+  hi phpparent                         ctermfg=8
+  hi! link phpvarselector              phpidentifier
+  hi! link phpheredoc                  string
+  hi! link phpdefine                   statement
+
+  " markdown
+  hi! link markdownheadingrule         nontext
+  hi! link markdownheadingdelimiter    markdownheadingrule
+  hi! link markdownlinkdelimiter       delimiter
+  hi! link markdownurldelimiter        delimiter
+  hi! link markdowncodedelimiter       nontext
+  hi! link markdownlinktextdelimiter   markdownlinkdelimiter
+  hi! link markdownurl                 markdownlinktext
+  hi! link markdownautomaticlink       markdownlinktext
+  hi! link markdowncodeblock           string
+  hi markdowncode                      cterm=bold
+  hi markdownbold                      cterm=bold
+  hi markdownitalic                    cterm=underline
+
+  " ruby
+  hi! link rubydefine                  statement
+  hi! link rubylocalvariableormethod   identifier
+  hi! link rubyconstant                constant
+  hi! link rubyinstancevariable        number
+  hi! link rubystringdelimiter         rubystring
+
+  " git
+  hi gitcommitbranch                   ctermfg=3
+  hi gitcommitselectedtype             ctermfg=10
+  hi gitcommitselectedfile             ctermfg=2
+  hi gitcommitunmergedtype             ctermfg=9
+  hi gitcommitunmergedfile             ctermfg=1
+  hi! link gitcommitfile               directory
+  hi! link gitcommituntrackedfile      gitcommitunmergedfile
+  hi! link gitcommitdiscardedtype      gitcommitunmergedtype
+  hi! link gitcommitdiscardedfile      gitcommitunmergedfile
+
+  " vim
+  hi! link vimsetsep                   delimiter
+  hi! link vimcontinue                 delimiter
+  hi! link vimhiattrib                 constant
+
+  " less
+  hi lessvariable                      ctermfg=11
+  hi! link lessvariablevalue           normal
+
+  " nerdtree
+  hi! link nerdtreehelp                comment
+  hi! link nerdtreeexecfile            string
+
+  " vimwiki
+  hi! link vimwikiheaderchar           markdownheadingdelimiter
+  hi! link vimwikilist                 markdownlistmarker
+  hi! link vimwikicode                 markdowncode
+  hi! link vimwikicodechar             markdowncodedelimiter
+
+  " help
+  hi! link helpexample                 string
+  hi! link helpheadline                title
+  hi! link helpsectiondelim            comment
+  hi! link helphypertextentry          statement
+  hi! link helphypertextjump           underlined
+  hi! link helpurl                     underlined
+
+  " ctrlp
+  hi! link ctrlpmatch                  string
+  hi! link ctrlplinepre                comment
+
+  " mustache
+  hi mustachesection                   ctermfg=14  cterm=bold
+  hi mustachemarker                    ctermfg=6
+  hi mustachevariable                  ctermfg=14
+  hi mustachevariableunescape          ctermfg=9
+  hi mustachepartial                   ctermfg=13
+
+  " shell
+  hi shderefsimple                     ctermfg=11
+  hi! link shderefvar                  shderefsimple
+
+  " syntastic
+  hi syntasticwarningsign              ctermfg=3  ctermbg=none
+  hi syntasticerrorsign                ctermfg=1  ctermbg=none
+  hi syntasticstylewarningsign         ctermfg=2  ctermbg=none
+  hi syntasticstyleerrorsign           ctermfg=4  ctermbg=none
+
+  " netrw
+  hi netrwexe                          ctermfg=9
+  hi netrwclassify                     ctermfg=8  cterm=bold
+
+  " ledger
+  hi ledgeraccount                     ctermfg=11
+  hi! link ledgermetadata              comment
+  hi! link ledgertransactionstatus     statement
+
+  " diff
+  hi diffadded                         ctermfg=2
+  hi diffremoved                       ctermfg=1
+  hi! link difffile                    preproc
+  hi! link diffline                    title
+
+  " plug
+  hi plugsha                           ctermfg=3
+
+  " blade
+  hi! link bladestructure              preproc
+  hi! link bladeparen                  phpparent
+  hi! link bladeechodelim              preproc
+endfunction
+
+" Highlight trailing white spaces and leading tabs
+if has('gui_running')
+  hi Warnings ctermfg=1 ctermbg=8
+endif
+set background=dark
+colorscheme default
+
+" If we want to use true colors, we must a color scheme which support
+call matchadd("Warnings", '\s\+$')
+call matchadd("Warnings", '^\t\+')
+
+autocmd Syntax * syn match ExtraWhitespace /\s\+$\| \+\ze\t/
+
+" More accurate syntax highlighting? (see `:h syn-sync`)
+" augroup accurate_syn_highlight
+"   autocmd!
+"   autocmd BufEnter * if getfsize(expand('%')) > 500000 | syntax sync minlines=300 | else | syntax sync fromstart | endif
+" augroup END
+
+" disable syntax on large files
+augroup highlight_large_files
+  autocmd!
+  autocmd BufReadPre * if getfsize(expand('%')) > 500000 | set syntax=off | endif
+augroup END
+
+function! SynStack()
+  " if !exists("*synstack")
+  "   return
+  " endif
+  " echo map(synstack(line('.'), col('.')), 'synIDattr(v:val, "name")')
+
+  let l:s = synID(line('.'), col('.'), 1)
+  echo synIDattr(l:s, 'name') . ' -> ' . synIDattr(synIDtrans(l:s), 'name')
+endfunc
+
+" }
+
+
+" STATUSLINE {
+
+" always display statusline
+set laststatus=2
+
+" reset statusline
+set statusline=
+
+" Statusline functions
+function! StatuslineLoad(mode)
+  if a:mode ==# 'active'
+    setlocal statusline=%!StatuslineActive()
+  else
+    setlocal statusline=%!StatuslineInactive()
+  endif
+endfunction
+
+function! StatuslineActive()
+  " reset statusline
+  set statusline=
+  " add buffer num
+  set statusline+=%1*\ %n\ 
+  " add vim mode & color
+  set statusline+=%4*\ %{StatuslineMode()}
+  " add server hostname
+  set statusline+=%5*\%{exists('$SSH_TTY')?'\ \ \@'.hostname().'':''}
+  " add filename
+  set statusline+=%1*\ %{fnamemodify(getcwd(),':~')}%<\/%f
+  " add file modified/readonly/top-bottom flag
+  set statusline+=\ %m%r%w
+  " add separation
+  set statusline+=\ %1*\ %=
+  " add paste indicator
+  set statusline+=%5*\ \ %{&paste?'[PASTE]\ ':''}
+  " add file encoding + format + filetype
+  set statusline+=%2*\ \ %{&fileencoding?&filencoding:&encoding}
+  set statusline+=%2*\ \ %(%{&fileformat}%)
+  set statusline+=%3*\ \ %(%{&filetype}%)\ \ 
+  " add row:col
+  set statusline+=%4*\ \ %l:%c\ \ %6*
+endfunction
+
+function! StatuslineInactive()
+  " reset statusline
+  set statusline=
+  " add buffer num
+  set statusline=%6*\ %n
+endfunction
+
+function! StatuslineMode()
+  let l:CurrentMode=mode()
+  if l:CurrentMode==#"n"
+    let b:CurrentMode = "NORMAL "
+    execute 'hi user4 ctermbg=2'
+  elseif l:CurrentMode==#"i"
+    let b:CurrentMode = "INSERT "
+    execute 'hi user4 ctermbg=12'
+  elseif l:CurrentMode==#"c"
+    execute 'hi user4 ctermbg=11'
+    let b:CurrentMode = "COMMAND "
+  elseif l:CurrentMode==#"v"
+    execute 'hi user4 ctermbg=13'
+    let b:CurrentMode = "VISUAL "
+  elseif l:CurrentMode==#"V"
+    execute 'hi user4 ctermbg=13'
+    let b:CurrentMode = "V-LINE "
+  elseif l:CurrentMode==#"\<C-v>"
+    execute 'hi user4 ctermbg=5'
+    let b:CurrentMode = "V-BLOCK "
+  elseif l:CurrentMode==#"R"
+    execute 'hi user4 ctermbg=14'
+    let b:CurrentMode = "REPLACE "
+  elseif l:CurrentMode==#"s"
+    execute 'hi user4 ctermbg=6'
+    let b:CurrentMode = "SELECT "
+  elseif l:CurrentMode==#"t"
+    execute 'hi user4 ctermbg=0'
+    let b:CurrentMode = "TERM "
+  elseif l:CurrentMode==#"!"
+    execute 'hi user4 ctermbg=8'
+    let b:CurrentMode = "SHELL "
+  endif
+  return b:CurrentMode
+endfunction
+
+" autocommands to disable statusline for terminal, netwr and help buffers
+augroup statusline_startup
+  autocmd!
+  autocmd WinEnter,BufWinEnter * call StatuslineLoad('active')
+  autocmd WinLeave,BufWinLeave * call StatuslineLoad('inactive')
+  "autocmd ModeChanged * call StatuslineMode()
+  autocmd CmdlineEnter,CmdlineLeave * call StatuslineMode()
+  autocmd FileType netrw,help setlocal statusline=%6*
+  autocmd FileType netrw set nolist
+  autocmd FileType *\(netwr\|help\)\@<! :call StatuslineMode()
+augroup END
+
+" }
+
+" vim:et:ts=2:sw=2:fdm=marker:fmr={{{,}}}
