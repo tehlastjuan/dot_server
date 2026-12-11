@@ -1,0 +1,399 @@
+set shell bash
+set shellopts '-eu'
+set ifs "\n"
+
+#----- settings
+
+# formats
+set cursorparentfmt "\033[7m"
+set cursorpreviewfmt ""
+set borderfmt "\033[33m"
+set numberfmt "\033[30;49:1m"
+set timefmt "_2/Jan/2006 15:04"
+set infotimefmtnew "_2.Jan 15:04"
+set infotimefmtold "_2.Jan  2006"
+set promptfmt " \033[32;1m%d%S\033[30;1m%u@%h\033[0m "
+
+# look'n feel
+set anchorfind
+set dircounts
+set dirfirst
+set drawbox
+set hidden
+set icons
+set incsearch
+set info size:time
+set period 1
+set ratios '1:2:3'
+set relativenumber
+set scrolloff 2
+set smartcase
+set sortby natural
+set tabstop 2
+
+# previews
+set cleaner ~/.config/lf/clean
+set previewer ~/.config/lf/preview
+set preview
+
+
+#----- commands
+
+# bulk-rename
+cmd bulk-rename ${{
+	command -v paste &> /dev/null || exit 1
+	old="$(mktemp)"
+	new="$(mktemp)"
+	if [ -n "$fs" ]; then
+		fs="$(basename -a -- $fs)"
+	else
+		fs="$(ls)"
+	fi
+	printf '%s\n' "$fs" > "$old"
+	printf '%s\n' "$fs" > "$new"
+	$EDITOR "$new"
+	[ "$(wc -l < "$new")" -ne "$(wc -l < "$old")" ] && exit
+	paste "$old" "$new" | while IFS= read -r names; do
+			src="$(printf '%s' "$names" | cut -f1)"
+			dst="$(printf '%s' "$names" | cut -f2)"
+			if [ "$src" = "$dst" ] ||
+				[ -e "$dst" ]; then continue; fi
+			mv -- "$src" "$dst"
+	done
+	rm -rf -- "$old" "$new"
+	lf -remote "send $id unselect"
+}}
+
+# y (select for copy) and P to paste symlink
+cmd create-symlink %{{
+	set -- $(cat ~/.local/share/lf/files)
+	mode="$1"
+	shift
+	if [ "$#" -lt 1 ]; then
+		lf -remote "send $id echoerr no files to link"
+		exit
+	fi
+	ln -sr -t . -- "$@"
+}}
+
+# search in files w/ fzf
+cmd fzf-search ${{
+	command -v fzf &> /dev/null || exit 1
+	declare -a preview=(
+	  'declare -i lines=${FZF_PREVIEW_LINES};'
+		'declare -i line=$(printf "%s" {2});'
+		'declare -i center=$(( (lines - 3) / 2));'
+		'if [ $line -lt $center ]; then center=$line; fi;'
+		'declare -i start=$(( line - center ));'
+		'declare -i end=$(( lines + start ));'
+	)
+
+  if command -v bat &> /dev/null; then
+		preview+=(
+			'bat --color=always --theme=TwoDark'
+			'--number --tabs=2 --wrap=auto'
+			'{1} --highlight-line $line'
+			'--line-range $start:$end'
+		)
+	else
+		preview+=('sed -n "${start},+${end}p" {1}')
+	fi
+
+	if command -v rg &> /dev/null; then
+    IFS=$'\'' read -r cmd <<- EOT
+rg \
+--vimgrep \
+--follow \
+--hidden \
+--no-ignore-vcs \
+--smart-case \
+--glob '!**/.cache/*' \
+--glob '!**/.bare/*' \
+--glob '!**/.git/*' \
+--glob '!.bare' \
+--glob '!.git' \
+-- \
+{q}
+EOT
+	else
+    IFS=$'\'' read -r cmd <<- EOT
+grep \
+--dereference-recursive \
+--binary-files=without-match \
+--line-number \
+--with-filename \
+--exclude '!**/.cache/*' \
+--exclude '!**/.bare/*' \
+--exclude '!**/.git/*' \
+--exclude '!.bare' \
+--exclude '!.git' \
+-- \
+{q} \
+.
+EOT
+	fi
+
+	if [[ $PWD == "$HOME" ]]; then work_dir="~"
+	else work_dir="${PWD##${HOME}/}"; fi
+
+	if ! fzf \
+		--header="Search in files: ${work_dir}" \
+		--delimiter=: \
+		--disabled \
+		--preview-window 'right,~3,+{2}+3/2' \
+		--bind="start:reload([ -n {q} ] && $cmd || true)" \
+		--bind="change:reload([ -n {q} ] && $cmd || true)" \
+		--bind='enter:become(lf -remote "send $id select \"$(printf "%s" {1} | sed '\''s/\\/\\\\/g;s/"/\\"/g'\'')\"")' \
+		--preview="~/.config/lf/clean; $preview"; then
+		exit 0
+	fi
+}}
+
+
+# edit-with-sudo
+cmd edit-with-sudo ${{
+  set -- $(cat ~/.local/share/lf/files)
+  mode="$1"
+  shift
+  sudo -e "$fx"
+  rm ~/.local/share/lf/files
+  lf -remote "send clear"
+}}
+
+# pager command
+cmd pager ${{
+  declare -i lines="$(tput lines 2> /dev/null || printf 40)"
+  if [ -f "$f" ]; then
+		declare -i f_lines=$(wc -l < "$f" 2> /dev/null || printf 0)
+		if [ $f_lines -lt "$lines" ]; then exit 0; fi
+		if command -v bat >/dev/null 2>&1; then
+			bat -- "$f" \
+			--color=always \
+			--theme=TwoDark \
+			--style=changes,numbers \
+			--tabs=2 \
+			--wrap=never \
+			--paging=always
+		else
+			less -iWQMRX~ --no-vbell "$f"
+		fi
+	elif [ -d "$f" ]; then
+		ls -la -- "$f" | less -iWQMRX~ --no-vbell
+	else
+		exit 1
+	fi
+}}
+
+# open command
+cmd open ${{
+	if ! command -v file &> /dev/null; then exit 1; fi
+
+	case $(file --dereference --mime-type --brief -- "$f") in
+		application/json|text/*) "${EDITOR:-vim}" -- "$f" ;;
+		*)
+			if ! command -v xdg-open &> /dev/null; then
+				exit 1
+			fi
+			xdg-open "$fx"
+			;;
+	esac
+}}
+
+# helper to cd to curr dir on quit
+cmd quit-and-cd &{{
+	pwd > $LF_CD_FILE
+	lf -remote "send $id quit"
+}}
+
+# `set preview true` is a hack used to reload the preview
+cmd scroll-preview &{{
+	[[ -f $f ]] || exit 0
+
+	declare -i offset
+	declare -i f_lines
+	declare -i max_offset
+
+	offset=$((lf_user_preview_offset + $1))
+	f_lines="$(wc -l < "$f" 2> /dev/null || printf 0)"
+	max_offset=$(( f_lines - lf_height + 6 ))
+
+	(( offset < 1 )) && offset=1
+	(( offset >= max_offset )) && offset=$(( max_offset - 1 ))
+	(( offset < 1 )) && offset=1
+
+	lf -remote "send $id :set user_preview_offset $offset; set preview true"
+}}
+
+# preview toggle
+cmd toggle-preview %{{
+	case "$lf_preview" in
+		true)
+			lf -remote "send $id :set preview false; set ratios 1:5"
+			;;
+		false)
+			lf -remote "send $id :set preview true; set ratios 1:2:3"
+			;;
+		*) exit 1 ;;
+	esac
+}}
+
+
+#----- command shortcuts
+
+cmd on-select         set user_preview_offset 1
+
+cmd reload-conf       $lf -remote "send $id source ~/.config/lf/lfrc"
+cmd cd-back           $lf -remote "send $id cd \"$OLDPWD\""
+
+cmd select-clear      :select-all; unselect
+cmd select-all        :unselect; invert
+cmd clear-all         :clear; visual-clear; select-clear; setfilter
+
+cmd sort-by-extension :set sortby ext; set info size:time
+cmd sort-by-natural   :set sortby natural; set info size:time;
+cmd sort-by-size      :set sortby size; set info size:time;
+cmd sort-by-time      :set sortby time; set info size:time;
+cmd sort-reverse      :set reverse!
+
+
+#----- key mappings
+
+# remove defaults
+
+map d
+map f
+map F
+map p
+map r
+map y
+map w
+map sa
+map sb
+map sc
+map se
+map zh
+map zr
+map zn
+map za
+map zs
+map zt
+map <lt>
+map <gt>
+map <tab>
+map <c-b>
+map <c-f>
+map <c-h>
+map <c-i>
+map <c-j>
+map <c-k>
+map <c-l>
+map <c-m>
+map <c-n>
+map <c-p>
+map <c-w>
+map <backspace>
+map <backspace2>
+cmap <tab>
+cmap <c-b>
+cmap <c-h>
+cmap <c-i>
+cmap <c-j>
+cmap <c-k>
+cmap <c-l>
+cmap <c-m>
+cmap <c-n>
+cmap <c-p>
+cmap <c-w>
+cmap <c-x>
+cmap <backspace>
+
+# actual mappings
+
+map <enter> open
+map <esc> clear-all
+map q quit-and-cd
+map . set hidden!
+map , toggle-preview
+
+# reload: current directory, lfrc
+map r reload
+map R reload-conf
+
+map dd cut
+map dD delete
+map yy copy
+map pp paste
+
+map ff filter
+map fF fzf-search
+
+map e open
+map E $$EDITOR -- "$f"
+map S edit-with-sudo
+
+map i pager
+
+map II rename
+map IR bulk-rename
+
+# show documentation
+map g? $lf -doc | less
+
+# put lf on the background
+map <c-z> $ kill -STOP $PPID
+
+# sort files
+map se sort-by-extension
+map sn sort-by-natural
+map ss sort-by-size
+map st sort-by-time
+map sx sort-reverse
+
+# general navigation
+map <backspace> updir
+map <c-l> open
+
+# preview window scroll
+map <c-j> scroll-preview 1
+map <c-k> scroll-preview -1
+map <c-b> scroll-preview 16
+map <c-n> scroll-preview -16
+
+# cmd line
+cmap <tab> cmd-menu-complete
+cmap <backtab> cmd-menu-complete-back
+
+cmap <left> cmd-left
+cmap <right> cmd-right
+cmap <down> cmd-history-next
+cmap <up> cmd-history-prev
+
+cmap <c-h> cmd-left
+cmap <c-l> cmd-right # TERM's backspace
+cmap <c-j> cmd-left
+cmap <c-k> cmd-right
+
+cmap <c-left> cmd-word-back
+cmap <c-right> cmd-word
+cmap <c-down> cmd-home
+cmap <c-up> cmd-end
+
+cmap <c-w> cmd-word-back
+cmap <c-e> cmd-word
+cmap <c-b> cmd-home
+cmap <c-n> cmd-end
+
+cmap <c-t> cmd-transpose-word
+
+cmap <backspace> cmd-delete-back
+cmap <delete> cmd-delete
+
+cmap <c-backspace> cmd-delete-word-back
+cmap <c-delete> cmd-delete-word
+
+cmap <c-d> cmd-delete-word
+cmap <c-x> cmd-delete
+
+cmap <c-y> cmd-yank
+
+# # vim: set ts=2 sw=2 tw=80 noet :

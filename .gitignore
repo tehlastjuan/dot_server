@@ -1,0 +1,16 @@
+# add your ignored files/folders here
+*
+
+!bash/
+!bat/
+!btop/
+!lf/
+!vim/
+!wget/
+
+!LICENSE
+!README.md
+
+!install.sh
+!install_debian.sh
+!install_utils.sh
